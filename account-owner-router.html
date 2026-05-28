@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scheduling...</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 40px;
+            text-align: center;
+            max-width: 500px;
+            width: 90%;
+        }
+        
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        h1 {
+            color: #333;
+            font-size: 24px;
+            margin-bottom: 10px;
+        }
+        
+        p {
+            color: #666;
+            font-size: 16px;
+            line-height: 1.6;
+        }
+        
+        .error {
+            background: #fee;
+            border: 1px solid #fcc;
+            color: #c33;
+            padding: 15px;
+            border-radius: 4px;
+            margin: 20px 0;
+            display: none;
+        }
+        
+        .error.show {
+            display: block;
+        }
+        
+        .fallback-msg {
+            background: #eff;
+            border: 1px solid #cfc;
+            color: #360;
+            padding: 15px;
+            border-radius: 4px;
+            margin: 20px 0;
+            display: none;
+            font-size: 14px;
+        }
+        
+        .fallback-msg.show {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="spinner"></div>
+        <h1>Connecting you to the right person...</h1>
+        <p>Just a moment while we find the best AE for your account.</p>
+        <div class="error" id="error"></div>
+        <div class="fallback-msg" id="fallback">
+            <strong>No exact match found.</strong> Redirecting to Sales Round Robin...
+        </div>
+    </div>
+
+    <script>
+        // CONFIGURATION - Edit this object to add/remove companies and their AE calendar links
+        const COMPANY_MAPPING = {
+            "instant hydration": "https://meetings.hubspot.com/alex-abad/alex-tie",
+            "braze": "https://meetings.hubspot.com/kevinhollingsworth",
+            "attentive": "https://meetings.hubspot.com/mmiano",
+            "bloomreach": "https://meetings.hubspot.com/anna807",
+            "tie": "https://meetings.hubspot.com/amanda-ades",
+            "r.o.c. skincare": "https://meetings.hubspot.com/anna807",
+            "colin's glasses": "https://meetings.hubspot.com/kevinhollingsworth"
+        };
+
+        // Fallback round-robin links (if company not found)
+        const FALLBACK_LINKS = {
+            "large": "https://meetings.hubspot.com/richard1326/taylor-rick-round-robin", // Over 250K MUV
+            "mid": "https://meetings.hubspot.com/anna807/sales-round-robin-100-250k-muv", // 100K - 250K MUV
+            "small": "https://meetings.hubspot.com/anna807/sales-round-robin-100-250k-muv" // Default
+        };
+
+        function getCompanyFromUrl() {
+            const params = new URLSearchParams(window.location.search);
+            return params.get('company');
+        }
+
+        function normalizeCompanyName(name) {
+            if (!name) return '';
+            return name.toLowerCase().trim();
+        }
+
+        function findAELink(companyName) {
+            if (!companyName) return null;
+            
+            const normalized = normalizeCompanyName(companyName);
+            
+            // Exact match first
+            if (COMPANY_MAPPING[normalized]) {
+                return {
+                    link: COMPANY_MAPPING[normalized],
+                    matched: true,
+                    company: companyName
+                };
+            }
+            
+            // Fuzzy match (check if company name contains any key or key contains company)
+            for (const [key, link] of Object.entries(COMPANY_MAPPING)) {
+                if (normalized.includes(key) || key.includes(normalized)) {
+                    return {
+                        link: link,
+                        matched: true,
+                        company: companyName
+                    };
+                }
+            }
+            
+            return null;
+        }
+
+        function handleRedirect() {
+            const companyName = getCompanyFromUrl();
+            
+            if (!companyName) {
+                showError('No company provided. Please fill out the form completely.');
+                return;
+            }
+            
+            const result = findAELink(companyName);
+            
+            if (result && result.matched) {
+                // Found an AE - redirect to their calendar
+                console.log(`Match found: ${result.company} → ${result.link}`);
+                window.location.href = result.link;
+            } else {
+                // No match - use fallback
+                showFallback(companyName);
+                setTimeout(() => {
+                    window.location.href = FALLBACK_LINKS.mid;
+                }, 2000);
+            }
+        }
+
+        function showError(message) {
+            const errorEl = document.getElementById('error');
+            errorEl.textContent = message;
+            errorEl.classList.add('show');
+            
+            const h1 = document.querySelector('h1');
+            h1.textContent = 'Something went wrong';
+            
+            const p = document.querySelector('p');
+            p.style.display = 'none';
+        }
+
+        function showFallback(companyName) {
+            const fallbackEl = document.getElementById('fallback');
+            fallbackEl.innerHTML = `<strong>No dedicated AE found for "${companyName}".</strong> Routing to Sales Round Robin...`;
+            fallbackEl.classList.add('show');
+            
+            const h1 = document.querySelector('h1');
+            h1.textContent = 'Routing you...';
+            
+            const p = document.querySelector('p');
+            p.textContent = 'We didn\'t find a dedicated AE for this account, so we\'re connecting you with our sales team.';
+        }
+
+        // Run redirect when page loads
+        window.addEventListener('load', handleRedirect);
+
+        // Fallback in case load event doesn't fire
+        setTimeout(handleRedirect, 500);
+    </script>
+</body>
+</html>
